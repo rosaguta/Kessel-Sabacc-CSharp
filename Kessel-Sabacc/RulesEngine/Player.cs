@@ -65,25 +65,34 @@ public class Player
         DrawnCard = null;
     }
 
+    /// <summary>
+    /// Swaps the drawn card into the main hand and returns the card that was replaced
+    /// (null if there was no drawn card).
+    /// </summary>
     public NumberCard? SwapInHandCardToMainHand()
     {
-        NumberCard? tempCard = null;
         if (DrawnCard == null)
         {
             return null;
         }
+
+        NumberCard replaced;
         switch (DrawnCard.Family)
         {
             case Family.Blood:
-                tempCard = BloodCard;
-                (BloodCard, DrawnCard) = (DrawnCard, BloodCard);
+                replaced = BloodCard;
+                BloodCard = DrawnCard;
                 break;
             case Family.Sand:
-                tempCard = SandCard;
-                (SandCard, DrawnCard) = (DrawnCard, SandCard);
+                replaced = SandCard;
+                SandCard = DrawnCard;
                 break;
+            default:
+                return null;
         }
+
         DrawnCard = null;
-        return tempCard;
+        EvaluateMatchingPair();
+        return replaced;
     }
 }
