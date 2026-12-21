@@ -40,8 +40,7 @@ public class Player
     }
     public void RefundChips()
     {
-        int RefundAmount = UsedChips;
-        Chips +=  RefundAmount;
+        Chips += UsedChips;
         UsedChips = 0;
     }
 
