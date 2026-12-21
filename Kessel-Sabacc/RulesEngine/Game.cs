@@ -4,7 +4,7 @@ public class Game
 {
     private readonly Dealer _dealer;
     public bool GameFinished { get; internal set; }
-    public GamePhase CurrentPhase { get; internal set;}
+    public GamePhase CurrentPhase { get; internal set; }
     public int CurrentRound { get; internal set; }
     public int CurrentTurn { get; internal set; }
     public int ActivePlayerIndex { get; internal set; }
@@ -109,19 +109,15 @@ public class Game
             for (int i = 0; i < _dealer.Players.Count; i++)
             {
                 if (i != pureSabaccWinner)
-                {
                     result.Losers.Add(i);
-                }
             }
         }
 
         foreach (int winnerIndex in result.Winners)
-        {
             _dealer.Players[winnerIndex].RefundChips();
         // TODO: losers should pay the extra difference amount
         foreach (int loserIndex in result.Losers)
             _dealer.Players[loserIndex].TaxChips();
-        }
 
         return result;
     }
@@ -142,8 +138,8 @@ public class Game
         bool primeSabaccExists = false;
         foreach (Player player in _dealer.Players)
         {
-            if(_dealer is { PrimeSabaccActive: true, CookTheBooksActive: false } && 
-               player.MatchingPair && player.BloodCard.Number == (Number)_dealer.Sabacc)
+            if (_dealer is { PrimeSabaccActive: true, CookTheBooksActive: false }
+                && player.MatchingPair && (int)player.BloodCard.Number == _dealer.Sabacc)
             {
                 primeSabaccExists = true;
                 break;
@@ -164,21 +160,18 @@ public class Game
             if (primeSabaccExists)
             {
                 if (pairValue == _dealer.Sabacc)
-                {
                     result.Winners.Add(i);
-                }
                 else
-                {
                     result.Losers.Add(i);
-                }
             }
-            else if ((_dealer.CookTheBooksActive && pairValue < bestPairValue) ||
-                     (_dealer.CookTheBooksActive && pairValue > bestPairValue))
+            else if ((!_dealer.CookTheBooksActive && pairValue < bestPairValue)
+                     || (_dealer.CookTheBooksActive && pairValue > bestPairValue))
             {
                 bestPairValue = pairValue;
                 result.Winners.Clear();
                 result.Winners.Add(i);
-            }else if(pairValue == bestPairValue)
+            }
+            else if (pairValue == bestPairValue)
             {
                 result.Winners.Add(i);
             }
@@ -190,20 +183,19 @@ public class Game
             {
                 Player player = _dealer.Players[i];
                 if (player.MatchingPair && (int)player.BloodCard.Number != bestPairValue)
-                {
                     result.Losers.Add(i);
-                }
             }
         }
 
         return result;
     }
 
+    // If nobody has a matching pair, the lowest difference wins. Ties all win.
     private RoundResult ResolveNonMatchingPairWinner()
     {
         RoundResult result = new();
         int playerCount = _dealer.Players.Count;
-        List<int> differences = new(playerCount - 1);
+        int[] differences = new int[playerCount];
         int lowestDifference = int.MaxValue;
         for (int i = 0; i < playerCount; i++)
         {
@@ -215,11 +207,9 @@ public class Game
         for (int i = 0; i < playerCount; i++)
         {
             if (differences[i] == lowestDifference)
-            {
                 result.Winners.Add(i);
-            }else{
+            else
                 result.Losers.Add(i);
-            }
         }
         return result;
     }
@@ -240,8 +230,8 @@ public class Game
                     ? Number.Six
                     : (Number)RollDice();
             }
+            player.EvaluateMatchingPair();
         }
-    
     }
 
     private int ResolveSylopCards()
@@ -264,7 +254,7 @@ public class Game
                     ? Number.Sylop
                     : player.SandCard.Number;
             }
-            if (sandSylop)
+            else if (sandSylop)
             {
                 player.SandCard.Number = _dealer.MarkdownActive && !player.Immune
                     ? Number.Sylop
@@ -274,11 +264,9 @@ public class Game
         }
         return pureSabaccWinner;
     }
-    
-    private int RollDice()
-    {
-        Random rng = new();
-        return rng.Next(1, 7);
-    }
 
+    private static int RollDice()
+    {
+        return Random.Shared.Next(1, 7);
+    }
 }
