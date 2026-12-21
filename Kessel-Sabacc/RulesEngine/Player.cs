@@ -58,10 +58,11 @@ public class Player
     public void resetState()
     {
         Immune = false;
-        StoodThisTurn = false;
-        MatchingPair = false;
-        CanUseToken = true;
         CanDrawForFree = false;
+        CanUseToken = true;
+        MustStand = false;
+        StoodThisTurn = false;
+        DrawnCard = null;
     }
 
     public NumberCard? SwapInHandCardToMainHand()
