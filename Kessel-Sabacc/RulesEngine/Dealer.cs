@@ -1,18 +1,20 @@
-﻿namespace RulesEngine;
+namespace RulesEngine;
 
 public class Dealer
 {
-    public Stack<NumberCard> BloodCards { get; private set; }
-    public Stack<NumberCard> SandCards{ get; private set; }
-    public Stack<NumberCard> FaceUpBloodCards{ get; private set; }
-    public Stack<NumberCard> FaceUpSandCards{ get; private set; }
-    public List<Player> Players{ get; private set; }
-    public List<Player> DefeatedPlayers{ get; private set; }
-    public int Sabacc{ get; private set; }
-    public bool PrimeSabaccActive{ get; private set; }
-    public bool MarkdownActive{ get; private set; }
-    public bool MajorFraudActive{ get; private set; }
-    public bool CookTheBooksActive{ get; private set; }
+    public const int MaxPlayerCount = 4;
+
+    public Stack<NumberCard> BloodCards { get; private set; } = new();
+    public Stack<NumberCard> SandCards { get; private set; } = new();
+    public Stack<NumberCard> FaceUpBloodCards { get; private set; } = new();
+    public Stack<NumberCard> FaceUpSandCards { get; private set; } = new();
+    public List<Player> Players { get; private set; } = [];
+    public List<Player> DefeatedPlayers { get; private set; } = [];
+    public int Sabacc { get; private set; } = 1;
+    public bool PrimeSabaccActive { get; private set; }
+    public bool MarkdownActive { get; private set; }
+    public bool MajorFraudActive { get; private set; }
+    public bool CookTheBooksActive { get; private set; }
 
     public Dealer()
     {
