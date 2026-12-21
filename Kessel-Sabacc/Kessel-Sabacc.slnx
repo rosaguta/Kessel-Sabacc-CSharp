@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/Kessel-Sabacc-client/">
+    <Project Path="ConsoleApp1/ConsoleApp1.csproj" />
+  </Folder>
+  <Folder Name="/Kessel-Sabacc-server/">
+    <Project Path="Kessel-Sabacc-server/Kessel-Sabacc-server.csproj" />
+    <Project Path="RulesEngine/RulesEngine.csproj" />
+  </Folder>
+</Solution>

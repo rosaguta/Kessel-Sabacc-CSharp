@@ -1,0 +1,88 @@
+﻿namespace RulesEngine;
+public class Player
+{
+    public NumberCard BloodCard { get; internal set; }
+    public NumberCard SandCard { get; internal set; }
+    public NumberCard? DrawnCard { get; internal set; }
+    public bool MatchingPair { get; internal set; }
+    /// <summary>
+    ///  Property <c>ShiftTokens</c> max amount is always 3 as defined in the constructor
+    /// </summary>
+    public List<ShiftToken> ShiftTokens { get; private set; }
+    public List<ShiftToken> ShiftTokensUsed { get; private set; }
+    public int Chips { get; internal set; }
+    public int UsedChips { get; internal set; }
+    public bool CanDrawForFree { get; internal set; }
+    public bool CanUseToken {get; internal set;}
+    public bool MustStand{get; internal set;}
+    public bool Immune { get; internal set; }
+    public bool StoodThisTurn { get; internal set; }
+
+    public Player()
+    {
+        ShiftTokens = [ShiftToken.FreeDraw, ShiftToken.GeneralAudit, ShiftToken.Markdown];
+        Chips = 8;
+        UsedChips = 0;
+        MustStand = false;
+        StoodThisTurn = false;
+        MatchingPair = false;
+        CanUseToken = true;
+        CanDrawForFree = false;
+        Immune = false;
+        StoodThisTurn = false;
+    }
+    public void SpendChips()
+    {
+        Chips--;
+        UsedChips++;
+    }
+    public void RefundChips()
+    {
+        int RefundAmount = UsedChips;
+        Chips +=  RefundAmount;
+        UsedChips = 0;
+    }
+
+    public void TaxChips()
+    {
+        int extraPenalty = UsedChips;
+        Chips = Chips - UsedChips - extraPenalty;
+        UsedChips = 0;
+    }
+
+    public void EvaluateMatchingPair()
+    {
+        MatchingPair = BloodCard.Number == SandCard.Number;
+    }
+
+    public void resetState()
+    {
+        Immune = false;
+        StoodThisTurn = false;
+        MatchingPair = false;
+        CanUseToken = true;
+        CanDrawForFree = false;
+    }
+
+    public NumberCard? SwapInHandCardToMainHand()
+    {
+        NumberCard? tempCard = null;
+        if (DrawnCard == null)
+        {
+            return null;
+        }
+        switch (DrawnCard.Family)
+        {
+            case Family.Blood:
+                tempCard = BloodCard;
+                (BloodCard, DrawnCard) = (DrawnCard, BloodCard);
+                break;
+            case Family.Sand:
+                tempCard = SandCard;
+                (SandCard, DrawnCard) = (DrawnCard, SandCard);
+                break;
+        }
+        DrawnCard = null;
+        return tempCard;
+    }
+}
