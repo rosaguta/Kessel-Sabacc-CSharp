@@ -18,42 +18,33 @@ public class Dealer
 
     public Dealer()
     {
-        GenerateCards();
-        BloodCards.Shuffle();
-        SandCards.Shuffle();
-        Sabacc = 1;
-        PrimeSabaccActive = false;
-        MarkdownActive = false;
-        MajorFraudActive = false;
-        CookTheBooksActive = false;
+        BuildDecks();
     }
+
     public bool AddParticipant(Player player)
     {
-        if (Players.Count >= 4 )
+        if (Players.Count >= MaxPlayerCount)
         {
             return false;
         }
         Players.Add(player);
         return true;
-        
     }
+
     public void Reset()
     {
-        BloodCards.Clear();
-        SandCards.Clear();
-        GenerateCards();
-        SandCards = (Stack<NumberCard>)SandCards.Shuffle(); 
-        BloodCards = (Stack<NumberCard>)BloodCards.Shuffle();
+        BuildDecks();
+        FaceUpBloodCards.Clear();
+        FaceUpSandCards.Clear();
         Sabacc = 1;
         PrimeSabaccActive = false;
         MarkdownActive = false;
         MajorFraudActive = false;
         CookTheBooksActive = false;
-        foreach(Player player in Players)
+        foreach (Player player in Players)
         {
             player.resetState();
         }
-
         DealCards();
     }
 
@@ -69,273 +60,276 @@ public class Dealer
         FaceUpSandCards.Push(SandCards.Pop());
     }
 
-
     public bool DrawBloodCard(Player player)
     {
-        if(!PlayerCanDraw(player))
+        if (!PlayerCanDraw(player) || BloodCards.Count == 0)
             return false;
-        
-        bool freeDraw = player.CanDrawForFree;
-        player.DrawnCard = BloodCards.Pop();
-        player.CanDrawForFree = false;
-        if (!freeDraw)
-            player.SpendChips();
+        Draw(player, BloodCards.Pop());
         return true;
     }
 
     public bool DrawSandCard(Player player)
     {
-        if(!PlayerCanDraw(player))
+        if (!PlayerCanDraw(player) || SandCards.Count == 0)
             return false;
-        
-        bool freeDraw = player.CanDrawForFree;
-        player.DrawnCard = SandCards.Pop();
-        player.CanDrawForFree = false;
-        if (!freeDraw)
-            player.SpendChips();
+        Draw(player, SandCards.Pop());
         return true;
     }
 
     public bool DrawDiscardBloodCard(Player player)
     {
-        if(!PlayerCanDraw(player))
+        if (!PlayerCanDraw(player) || FaceUpBloodCards.Count == 0)
             return false;
-        bool freeDraw = player.CanDrawForFree;
-        player.DrawnCard = FaceUpBloodCards.Pop();
-        if(!freeDraw)
-            player.SpendChips();
-        player.CanDrawForFree = false;
+        Draw(player, FaceUpBloodCards.Pop());
         return true;
     }
 
     public bool DrawDiscardSandCard(Player player)
     {
-        if(!PlayerCanDraw(player))
+        if (!PlayerCanDraw(player) || FaceUpSandCards.Count == 0)
             return false;
-        bool freeDraw = player.CanDrawForFree;
-        player.DrawnCard = FaceUpSandCards.Pop();
-        if(!freeDraw)
-            player.SpendChips();
-        player.CanDrawForFree = false;
+        Draw(player, FaceUpSandCards.Pop());
         return true;
     }
 
     public bool RemovePlayer(int playerIndex)
     {
+        if (playerIndex < 0 || playerIndex >= Players.Count)
+            return false;
         DefeatedPlayers.Add(Players[playerIndex]);
-        Players.Remove(Players[playerIndex]);
+        Players.RemoveAt(playerIndex);
         return true;
     }
 
     public bool HandleShiftToken(int playerIndex, ShiftToken shiftToken, int targetPlayerIndex, int newSabaccNumber = 1)
     {
+        if (playerIndex < 0 || playerIndex >= Players.Count)
+            return false;
+
+        bool needsTarget = shiftToken == ShiftToken.TargetTariff
+                           || shiftToken == ShiftToken.Embargo
+                           || shiftToken == ShiftToken.TargetAudit
+                           || shiftToken == ShiftToken.Exhaustion
+                           || shiftToken == ShiftToken.DirectTransaction;
+        if (needsTarget && (targetPlayerIndex < 0
+                            || targetPlayerIndex >= Players.Count
+                            || targetPlayerIndex == playerIndex))
+        {
+            return false;
+        }
+
         Player player = Players[playerIndex];
         switch (shiftToken)
         {
             case ShiftToken.FreeDraw:
                 HandleShiftFreeDrawToken(player);
-                break;
+                return true;
             case ShiftToken.Refund:
-                HandleShiftRefundToken(player);
-                break;
+                return HandleShiftRefundToken(player);
             case ShiftToken.ExtraRefund:
-                HandleShiftExtraRefundToken(player);
-                break;
+                return HandleShiftExtraRefundToken(player);
             case ShiftToken.GeneralTariff:
                 HandleShiftGeneralTariffToken(playerIndex);
-                break;
+                return true;
             case ShiftToken.TargetTariff:
-                HandleShiftTargetTariffToken(playerIndex);
-                break;
+                HandleShiftTargetTariffToken(targetPlayerIndex);
+                return true;
             case ShiftToken.Embargo:
-                HandleShiftEmbargoToken(player, targetPlayerIndex);
-                break;
+                HandleShiftEmbargoToken(targetPlayerIndex);
+                return true;
             case ShiftToken.Markdown:
-                HandleShiftMarkdownToken();
-                break;
+                MarkdownActive = true;
+                return true;
             case ShiftToken.Immunity:
-                HandleShiftImmunityToken(player);
-                break;
+                player.Immune = true;
+                return true;
             case ShiftToken.GeneralAudit:
                 HandleShiftGeneralAuditToken(playerIndex);
-                break;
+                return true;
             case ShiftToken.TargetAudit:
-                HandleShiftTargetAuditToken(player, targetPlayerIndex);
-                break;
+                return HandleShiftTargetAuditToken(targetPlayerIndex);
             case ShiftToken.MajorFraud:
-                HandleShiftMajorFraudToken();
-                break;
+                MajorFraudActive = true;
+                return true;
             case ShiftToken.Embezzlement:
                 HandleShiftEmbezzlementToken(playerIndex);
-                break;
+                return true;
             case ShiftToken.CookTheBooks:
-                HandleShiftCookTheBooksToken();
-                break;
+                CookTheBooksActive = true;
+                Sabacc = 6;
+                return true;
             case ShiftToken.Exhaustion:
-                HandleShiftExhaustionToken(targetPlayerIndex);
-                break;
+                return HandleShiftExhaustionToken(targetPlayerIndex);
             case ShiftToken.DirectTransaction:
                 HandleShiftDirectTransactionToken(player, targetPlayerIndex);
-                break;
+                return true;
             case ShiftToken.PrimeSabacc:
-                HandleShiftPrimeSabaccToken(newSabaccNumber);
-                break;
+                return HandleShiftPrimeSabaccToken(newSabaccNumber);
             default:
                 return false;
         }
-        return false;
     }
 
     public void HandlePlayerInHandCardToMainHand(int playerIndex, bool wantToSwap)
     {
+        if (playerIndex < 0 || playerIndex >= Players.Count)
+            return;
         Player player = Players[playerIndex];
+        if (player.DrawnCard == null)
+            return;
+
         if (wantToSwap)
         {
-            NumberCard? swappedCardFromPlayer = player.SwapInHandCardToMainHand();
-            switch (swappedCardFromPlayer!.Family) {
-                case Family.Blood:
-                    FaceUpBloodCards.Push(swappedCardFromPlayer);
-                    break;
-                case Family.Sand:
-                    FaceUpSandCards.Push(swappedCardFromPlayer);
-                    break;
-                default:
-                    throw new ArgumentOutOfRangeException();
-            }
+            // The replaced main-hand card goes onto the matching discard pile.
+            NumberCard? replaced = player.SwapInHandCardToMainHand();
+            if (replaced != null)
+                PushFaceUp(replaced);
         }
-        else {
-            switch (player.DrawnCard!.Family) {
-                case Family.Blood:
-                    FaceUpBloodCards.Push(player.DrawnCard);
-                    break;
-                case Family.Sand:
-                    FaceUpSandCards.Push(player.DrawnCard);
-                    break;
-            }
+        else
+        {
+            PushFaceUp(player.DrawnCard);
+            player.DrawnCard = null;
         }
-        player.DrawnCard = new NumberCard();
     }
 
-    private void GenerateCards()
+    private void PushFaceUp(NumberCard card)
     {
+        switch (card.Family)
+        {
+            case Family.Blood:
+                FaceUpBloodCards.Push(card);
+                break;
+            case Family.Sand:
+                FaceUpSandCards.Push(card);
+                break;
+            default:
+                throw new ArgumentOutOfRangeException(nameof(card));
+        }
+    }
+
+    private void BuildDecks()
+    {
+        BloodCards = new Stack<NumberCard>(GenerateCards(Family.Blood));
+        SandCards = new Stack<NumberCard>(GenerateCards(Family.Sand));
+    }
+
+    // Returns a shuffled list: 3 x (1-6 + Imposter) plus one Sylop.
+    private static List<NumberCard> GenerateCards(Family family)
+    {
+        List<NumberCard> cards = [];
         for (int i = 0; i < 3; i++)
         {
             for (int j = 1; j < 7; j++)
             {
-                BloodCards.Push(new NumberCard() { Family = Family.Blood, Number = (Number)j });
-                SandCards.Push(new NumberCard() { Family = Family.Sand, Number = (Number)j });
+                cards.Add(new NumberCard { Family = family, Number = (Number)j });
             }
-            BloodCards.Push(new NumberCard() { Family = Family.Blood, Number = Number.Imposter });
-            SandCards.Push(new NumberCard() { Family = Family.Sand, Number = Number.Imposter });
-            
+            cards.Add(new NumberCard { Family = family, Number = Number.Imposter });
         }
-        BloodCards.Push(new NumberCard() { Family = Family.Blood, Number = Number.Imposter });
-        SandCards.Push(new NumberCard() { Family = Family.Sand, Number = Number.Imposter });
+        cards.Add(new NumberCard { Family = family, Number = Number.Sylop });
+        Random.Shared.Shuffle(CollectionsMarshalSpan(cards));
+        return cards;
     }
 
-    private bool PlayerCanDraw(Player player)
+    private static Span<NumberCard> CollectionsMarshalSpan(List<NumberCard> list) =>
+        System.Runtime.InteropServices.CollectionsMarshal.AsSpan(list);
+
+    private static bool PlayerCanDraw(Player player)
     {
-        if (player.Chips <= 0 && !player.CanDrawForFree)
-            return false;
-        return true;
+        return player.Chips > 0 || player.CanDrawForFree;
     }
+
+    private static void Draw(Player player, NumberCard card)
+    {
+        bool freeDraw = player.CanDrawForFree;
+        player.DrawnCard = card;
+        player.CanDrawForFree = false;
+        if (!freeDraw)
+            player.SpendChips();
+    }
+
     // Avoid the draw fee this turn
-    private void HandleShiftFreeDrawToken(Player player)
+    private static void HandleShiftFreeDrawToken(Player player)
     {
         player.CanDrawForFree = true;
     }
+
     // Retrieve 2 chips in play
-    private bool HandleShiftRefundToken(Player player)
+    private static bool HandleShiftRefundToken(Player player)
     {
-        if (player.UsedChips < 1)
+        if (player.UsedChips < 1 || player.Immune)
             return false;
-        int chipsToReturn = 2;
-        if (player.UsedChips == 1)
-            chipsToReturn = 1;
+        int chipsToReturn = player.UsedChips == 1 ? 1 : 2;
         player.Chips += chipsToReturn;
         player.UsedChips -= chipsToReturn;
         return true;
     }
+
     // Retrieve 3 chips in play
-    private bool HandleShiftExtraRefundToken(Player player)
+    private static bool HandleShiftExtraRefundToken(Player player)
     {
-        if (player.UsedChips < 1)
+        if (player.UsedChips < 1 || player.Immune)
             return false;
-        int chipsToReturn = 2;
-        if (player.UsedChips < 2)
-            chipsToReturn = player.UsedChips;
+        int chipsToReturn = Math.Min(3, player.UsedChips);
         player.Chips += chipsToReturn;
         player.UsedChips -= chipsToReturn;
         return true;
-    } 
+    }
+
     // Other players are taxed one chip
     private void HandleShiftGeneralTariffToken(int playerIndex)
     {
         for (int i = 0; i < Players.Count; i++)
         {
             if (i != playerIndex && !Players[i].Immune)
-            {
                 Players[i].SpendChips();
-            }
         }
-    } 
+    }
+
     // Target player is taxed 2 chips
-    private bool HandleShiftTargetTariffToken(int targetPlayerIndex)
+    private void HandleShiftTargetTariffToken(int targetPlayerIndex)
     {
-        if (Players[targetPlayerIndex].Immune) return false;
-        Players[targetPlayerIndex].SpendChips();
-        Players[targetPlayerIndex].SpendChips();
-        return true;
-    } 
+        Player target = Players[targetPlayerIndex];
+        if (!target.Immune)
+            target.Chips = Math.Max(0, target.Chips - 2);
+    }
+
     // Next player must stand
-    private bool HandleShiftEmbargoToken(Player player, int targetPlayerIndex)
+    private void HandleShiftEmbargoToken(int targetPlayerIndex)
     {
-        if (Players[targetPlayerIndex].Immune) return false;
-        Players[targetPlayerIndex].MustStand = true;
-        return true;
-    } 
-    // Set Sylop value to 0 until next reveal
-    private void HandleShiftMarkdownToken()
-    {
-        MarkdownActive = true;
-        
+        Player target = Players[targetPlayerIndex];
+        if (!target.Immune)
+            target.MustStand = true;
     }
-    // Prevent Shift Token effects against you until next reveal
-    private void HandleShiftImmunityToken(Player player)
-    {
-        player.Immune = true;
-    }
+
     // Other players in stand are taxed 2 chips
     private void HandleShiftGeneralAuditToken(int playerIndex)
     {
         for (int i = 0; i < Players.Count; i++)
         {
-            if (!Players[i].Immune && i != playerIndex && Players[i].StoodThisTurn)
+            if (i != playerIndex && Players[i].StoodThisTurn && !Players[i].Immune)
             {
                 Players[i].SpendChips();
                 Players[i].SpendChips();
             }
         }
     }
+
     // Choose a player in Stand. They are taxed three chips.
-    private bool HandleShiftTargetAuditToken(Player player, int targetPlayerIndex)
+    private bool HandleShiftTargetAuditToken(int targetPlayerIndex)
     {
-        Player target =  Players[targetPlayerIndex];
-        if (target.StoodThisTurn || target.Immune)
-        {
+        Player target = Players[targetPlayerIndex];
+        if (!target.StoodThisTurn)
             return false;
+        if (!target.Immune)
+        {
+            target.SpendChips();
+            target.SpendChips();
+            target.SpendChips();
         }
-        target.SpendChips();
-        target.SpendChips();
-        target.SpendChips();
         return true;
     }
-    // Set Impostor value to 6 until next reveal
-    private void HandleShiftMajorFraudToken()
-    {
-        MajorFraudActive = true;
-    }
-    // Take one chip from each player’s pot to your pot
+
+    // Take one chip from each player's pot to your pot
     private void HandleShiftEmbezzlementToken(int playerIndex)
     {
         for (int i = 0; i < Players.Count; i++)
@@ -347,40 +341,36 @@ public class Dealer
             }
         }
     }
-    // Inverts Sabacc ranks until the next reveal (6/6 Sabacc is the best until next reveal)
-    private void HandleShiftCookTheBooksToken()
-    {
-        CookTheBooksActive = true;
-        Sabacc = 6;
-    }
+
     // Choose a player. They must discard and draw a new hand
     private bool HandleShiftExhaustionToken(int targetPlayerIndex)
     {
         Player target = Players[targetPlayerIndex];
         if (target.Immune)
-        {
+            return true;
+        if (BloodCards.Count == 0 || SandCards.Count == 0)
             return false;
-        }
+
         FaceUpBloodCards.Push(target.BloodCard);
         FaceUpSandCards.Push(target.SandCard);
         target.BloodCard = BloodCards.Pop();
         target.SandCard = SandCards.Pop();
         target.EvaluateMatchingPair();
         return true;
-        
-    } 
+    }
+
     // Choose a player. Trade hands with them.
-    private bool HandleShiftDirectTransactionToken(Player player, int targetPlayerIndex)
+    private void HandleShiftDirectTransactionToken(Player player, int targetPlayerIndex)
     {
         Player target = Players[targetPlayerIndex];
         if (target.Immune)
-            return false;
+            return;
         (player.BloodCard, target.BloodCard) = (target.BloodCard, player.BloodCard);
         (player.SandCard, target.SandCard) = (target.SandCard, player.SandCard);
         player.EvaluateMatchingPair();
         target.EvaluateMatchingPair();
-        return true;
     }
+
     // Roll two dice. Pick one value as the new best sabacc
     private bool HandleShiftPrimeSabaccToken(int newSabaccNumber)
     {
@@ -389,5 +379,5 @@ public class Dealer
         Sabacc = newSabaccNumber;
         PrimeSabaccActive = true;
         return true;
-    } 
+    }
 }
