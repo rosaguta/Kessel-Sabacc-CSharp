@@ -118,10 +118,8 @@ public class Game
         foreach (int winnerIndex in result.Winners)
         {
             _dealer.Players[winnerIndex].RefundChips();
-        }
-
+        // TODO: losers should pay the extra difference amount
         foreach (int loserIndex in result.Losers)
-        {
             _dealer.Players[loserIndex].TaxChips();
         }
 
