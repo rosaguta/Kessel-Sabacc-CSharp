@@ -128,14 +128,12 @@ public class Game
 
     private bool MatchingPairExists()
     {
-        bool pairFound = false;
         foreach (Player player in _dealer.Players)
         {
-            if(player.MatchingPair)
-                pairFound = true;
-            break;
+            if (player.MatchingPair)
+                return true;
         }
-        return pairFound;
+        return false;
     }
 
     private RoundResult ResolveMatchingPairWinner()
