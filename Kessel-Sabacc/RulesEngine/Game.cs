@@ -1,4 +1,4 @@
-﻿namespace RulesEngine;
+namespace RulesEngine;
 
 public class Game
 {
@@ -21,6 +21,8 @@ public class Game
 
     public bool ApplyAction(PlayerAction action)
     {
+        if (action.PlayerId < 0 || action.PlayerId >= _dealer.Players.Count)
+            return false;
         Player player = _dealer.Players[action.PlayerId];
         switch (action.Type)
         {
