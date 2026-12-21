@@ -100,24 +100,8 @@ public class Game
         RoundResult result = new();
         if (pureSabaccWinner == -1)
         {
-            bool matchingPairExist = false;
-            foreach (Player player in _dealer.Players)
-            {
-                if (player.MatchingPair)
-                {
-                    matchingPairExist = true;
-                    break;
-                }
-            }
-
-            if (!matchingPairExist)
-            {
-                result = ResolveMatchingPairWinner();
-            }
-            else
-            {
-                result = ResolveNonMatchingPairWinner();
-            }
+            // Matching pairs always beat non-matching hands.
+            result = MatchingPairExists() ? ResolveMatchingPairWinner() : ResolveNonMatchingPairWinner();
         }
         else
         {
