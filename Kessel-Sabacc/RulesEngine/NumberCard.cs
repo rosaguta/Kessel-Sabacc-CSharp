@@ -7,9 +7,7 @@ public class NumberCard
 
     public override string ToString()
     {
-        string familyName = nameof(Family);
-        string numberName;
-        switch (Number)
+        string numberName = Number switch
         {
             Number.Sylop => "Sylop",
             Number.One => "1",
