@@ -66,7 +66,7 @@ public class Game
             if (_dealer.Players[i].Chips <= 0)
                 _dealer.RemovePlayer(i);
         }
-        if (_dealer.Players.Count == 1)
+        if (_dealer.Players.Count <= 1)
         {
             GameFinished = true;
             return result;
