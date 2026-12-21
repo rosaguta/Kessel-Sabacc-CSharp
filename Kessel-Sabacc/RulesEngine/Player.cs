@@ -43,10 +43,9 @@ public class Player
         Chips += UsedChips;
         UsedChips = 0;
     }
-
-    public void TaxChips()
+    // TODO: extra penalty amount should be the difference of the calculated result of the round of that player
+    public void TaxChips(int extraPenalty)
     {
-        int extraPenalty = UsedChips;
         Chips = Chips - UsedChips - extraPenalty;
         UsedChips = 0;
     }
