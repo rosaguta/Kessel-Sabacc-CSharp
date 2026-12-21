@@ -61,9 +61,9 @@ public class Game
     public RoundResult ResolveEndOfRound()
     {
         RoundResult result = EvaluateRound();
-        for (int i = 0; i < _dealer.Players.Count; i++)
+        for (int i = _dealer.Players.Count - 1; i >= 0; i--)
         {
-            if(_dealer.Players[i].Chips <= 0)
+            if (_dealer.Players[i].Chips <= 0)
                 _dealer.RemovePlayer(i);
         }
         if (_dealer.Players.Count == 1)
