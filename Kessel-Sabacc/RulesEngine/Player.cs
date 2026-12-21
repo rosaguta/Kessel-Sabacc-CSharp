@@ -1,8 +1,9 @@
-﻿namespace RulesEngine;
+namespace RulesEngine;
+
 public class Player
 {
-    public NumberCard BloodCard { get; internal set; }
-    public NumberCard SandCard { get; internal set; }
+    public NumberCard BloodCard { get; internal set; } = new() { Family = Family.Blood };
+    public NumberCard SandCard { get; internal set; } = new() { Family = Family.Sand };
     public NumberCard? DrawnCard { get; internal set; }
     public bool MatchingPair { get; internal set; }
     /// <summary>
