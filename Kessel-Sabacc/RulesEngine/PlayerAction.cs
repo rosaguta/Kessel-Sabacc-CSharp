@@ -1,4 +1,4 @@
-﻿namespace RulesEngine;
+namespace RulesEngine;
 
 public record PlayerAction
 {
@@ -7,7 +7,6 @@ public record PlayerAction
     public ShiftToken Token;
     public int RoundNumber;
     public int TurnNumber;
-    public int TargetPlayerIndex;
-    public int SabaccNumber;
     public int TargetPlayerIndex = -1;
+    public int SabaccNumber = 1;
 }
