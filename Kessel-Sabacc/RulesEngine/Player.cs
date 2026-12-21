@@ -6,6 +6,7 @@ public class Player
     public NumberCard SandCard { get; internal set; } = new() { Family = Family.Sand };
     public NumberCard? DrawnCard { get; internal set; }
     public bool MatchingPair { get; internal set; }
+
     /// <summary>
     ///  Property <c>ShiftTokens</c> max amount is always 3 as defined in the constructor
     /// </summary>
@@ -14,8 +15,8 @@ public class Player
     public int Chips { get; internal set; }
     public int UsedChips { get; internal set; }
     public bool CanDrawForFree { get; internal set; }
-    public bool CanUseToken {get; internal set;}
-    public bool MustStand{get; internal set;}
+    public bool CanUseToken { get; internal set; }
+    public bool MustStand { get; internal set; }
     public bool Immune { get; internal set; }
     public bool StoodThisTurn { get; internal set; }
 
@@ -31,13 +32,14 @@ public class Player
         CanUseToken = true;
         CanDrawForFree = false;
         Immune = false;
-        StoodThisTurn = false;
     }
+
     public void SpendChips()
     {
         Chips--;
         UsedChips++;
     }
+
     public void RefundChips()
     {
         Chips += UsedChips;
