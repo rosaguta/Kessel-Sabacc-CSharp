@@ -22,6 +22,7 @@ public class Player
     public Player()
     {
         ShiftTokens = [ShiftToken.FreeDraw, ShiftToken.GeneralAudit, ShiftToken.Markdown];
+        ShiftTokensUsed = new List<ShiftToken>();
         Chips = 8;
         UsedChips = 0;
         MustStand = false;
