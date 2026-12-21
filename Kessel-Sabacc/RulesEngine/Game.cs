@@ -28,23 +28,23 @@ public class Game
         {
             case ActionType.DrawBloodDeck:
                 if (player.StoodThisTurn || player.MustStand) return false;
-                _dealer.DrawBloodCard(player);
-                break;
+                return _dealer.DrawBloodCard(player);
             case ActionType.DrawBloodDiscard:
                 if (player.StoodThisTurn || player.MustStand) return false;
-                _dealer.DrawDiscardBloodCard(player);
-                break;
+                return _dealer.DrawDiscardBloodCard(player);
             case ActionType.DrawSandDeck:
                 if (player.StoodThisTurn || player.MustStand) return false;
-                _dealer.DrawSandCard(player);
-                break;
+                return _dealer.DrawSandCard(player);
             case ActionType.DrawSandDiscard:
                 if (player.StoodThisTurn || player.MustStand) return false;
-                _dealer.DrawDiscardSandCard(player);
-                break;
+                return _dealer.DrawDiscardSandCard(player);
             case ActionType.UseToken:
                 if (player.StoodThisTurn || player.MustStand || !player.CanUseToken) return false;
-                _dealer.HandleShiftToken(action.PlayerId, action.Token, action.TargetPlayerIndex, action.SabaccNumber);
+                if (!player.ShiftTokens.Contains(action.Token)
+                    || !_dealer.HandleShiftToken(action.PlayerId, action.Token, action.TargetPlayerIndex, action.SabaccNumber))
+                {
+                    return false;
+                }
                 player.ShiftTokensUsed.Add(action.Token);
                 player.ShiftTokens.Remove(action.Token);
                 player.CanUseToken = false;
@@ -53,9 +53,9 @@ public class Game
                 player.StoodThisTurn = true;
                 player.MustStand = false;
                 return true;
+            default:
+                return false;
         }
-
-        return false;
     }
 
     public RoundResult ResolveEndOfRound()
