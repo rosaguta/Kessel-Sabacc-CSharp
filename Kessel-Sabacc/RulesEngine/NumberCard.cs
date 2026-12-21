@@ -1,4 +1,4 @@
-﻿namespace RulesEngine;
+namespace RulesEngine;
 
 public class NumberCard
 {
@@ -11,31 +11,16 @@ public class NumberCard
         string numberName;
         switch (Number)
         {
-            case Number.One:
-                numberName = "1";
-                break;
-            case Number.Two:
-                numberName = "2";
-                break;
-            case Number.Three:
-                numberName = "3";
-                break;
-            case Number.Four:
-                numberName = "4";
-                break;
-            case Number.Five:
-                numberName = "5";
-                break;
-            case Number.Six:
-                numberName = "6";
-                break;
-            case Number.Imposter:
-                numberName = "Imposter";
-                break;
-            default:
-                numberName = "Unknown";
-                break;
-        }
-        return $"{familyName} [{numberName}]";
+            Number.Sylop => "Sylop",
+            Number.One => "1",
+            Number.Two => "2",
+            Number.Three => "3",
+            Number.Four => "4",
+            Number.Five => "5",
+            Number.Six => "6",
+            Number.Imposter => "Imposter",
+            _ => "Unknown"
+        };
+        return $"{Family} [{numberName}]";
     }
 }
