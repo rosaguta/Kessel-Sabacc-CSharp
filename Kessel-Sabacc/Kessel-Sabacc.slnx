@@ -1,6 +1,6 @@
 <Solution>
   <Folder Name="/Kessel-Sabacc-client/">
-    <Project Path="ConsoleApp1/ConsoleApp1.csproj" />
+    <Project Path="Kessel-Sabacc-client/Kessel-Sabacc-client.csproj" />
   </Folder>
   <Folder Name="/Kessel-Sabacc-server/">
     <Project Path="Kessel-Sabacc-server/Kessel-Sabacc-server.csproj" />
