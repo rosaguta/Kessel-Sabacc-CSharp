@@ -21,9 +21,9 @@ public class Game
 
     public bool ApplyAction(PlayerAction action)
     {
-        if (action.PlayerId < 0 || action.PlayerId >= _dealer.Players.Count)
+        Player? player = _dealer.FindPlayer(action.PlayerId);
+        if (player == null)
             return false;
-        Player player = _dealer.Players[action.PlayerId];
         switch (action.Type)
         {
             case ActionType.DrawBloodDeck:
@@ -41,7 +41,7 @@ public class Game
             case ActionType.UseToken:
                 if (player.StoodThisTurn || player.MustStand || !player.CanUseToken) return false;
                 if (!player.ShiftTokens.Contains(action.Token)
-                    || !_dealer.HandleShiftToken(action.PlayerId, action.Token, action.TargetPlayerIndex, action.SabaccNumber))
+                    || !_dealer.HandleShiftToken(action.PlayerId, action.Token, action.TargetPlayerId, action.SabaccNumber))
                 {
                     return false;
                 }
@@ -61,11 +61,8 @@ public class Game
     public RoundResult ResolveEndOfRound()
     {
         RoundResult result = EvaluateRound();
-        for (int i = _dealer.Players.Count - 1; i >= 0; i--)
-        {
-            if (_dealer.Players[i].Chips <= 0)
-                _dealer.RemovePlayer(i);
-        }
+        foreach (Player broke in _dealer.Players.Where(p => p.Chips <= 0).ToList())
+            _dealer.RemovePlayer(broke.Id);
         if (_dealer.Players.Count <= 1)
         {
             GameFinished = true;
@@ -96,28 +93,28 @@ public class Game
         //TODO: let the player resolve the impostor cards. in the hit game StarWars Outlaws,
         //      the player gets prompted to roll a dice to set the value of te impostor cards.
         ResolveImpostorCards();
-        int pureSabaccWinner = ResolveSylopCards();
+        Player? pureSabaccWinner = ResolveSylopCards();
         RoundResult result = new();
-        if (pureSabaccWinner == -1)
+        if (pureSabaccWinner == null)
         {
             // Matching pairs always beat non-matching hands.
             result = MatchingPairExists() ? ResolveMatchingPairWinner() : ResolveNonMatchingPairWinner();
         }
         else
         {
-            result.Winners.Add(pureSabaccWinner);
-            for (int i = 0; i < _dealer.Players.Count; i++)
+            result.Winners.Add(pureSabaccWinner.Id);
+            foreach (Player player in _dealer.Players)
             {
-                if (i != pureSabaccWinner)
-                    result.Losers.Add(i);
+                if (player != pureSabaccWinner)
+                    result.Losers.Add(player.Id);
             }
         }
 
-        foreach (int winnerIndex in result.Winners)
-            _dealer.Players[winnerIndex].RefundChips();
+        foreach (int winnerId in result.Winners)
+            _dealer.FindPlayer(winnerId)!.RefundChips();
         // TODO: losers should pay the extra difference amount
-        foreach (int loserIndex in result.Losers)
-            _dealer.Players[loserIndex].TaxChips(2);
+        foreach (int loserId in result.Losers)
+            _dealer.FindPlayer(loserId)!.TaxChips(2);
 
         return result;
     }
@@ -147,12 +144,11 @@ public class Game
         }
 
         int bestPairValue = _dealer.CookTheBooksActive ? 1 : 6;
-        for (int i = 0; i < _dealer.Players.Count; i++)
+        foreach (Player player in _dealer.Players)
         {
-            Player player = _dealer.Players[i];
             if (!player.MatchingPair)
             {
-                result.Losers.Add(i);
+                result.Losers.Add(player.Id);
                 continue;
             }
 
@@ -160,30 +156,29 @@ public class Game
             if (primeSabaccExists)
             {
                 if (pairValue == _dealer.Sabacc)
-                    result.Winners.Add(i);
+                    result.Winners.Add(player.Id);
                 else
-                    result.Losers.Add(i);
+                    result.Losers.Add(player.Id);
             }
             else if ((!_dealer.CookTheBooksActive && pairValue < bestPairValue)
                      || (_dealer.CookTheBooksActive && pairValue > bestPairValue))
             {
                 bestPairValue = pairValue;
                 result.Winners.Clear();
-                result.Winners.Add(i);
+                result.Winners.Add(player.Id);
             }
             else if (pairValue == bestPairValue)
             {
-                result.Winners.Add(i);
+                result.Winners.Add(player.Id);
             }
         }
 
         if (!primeSabaccExists)
         {
-            for (int i = 0; i < _dealer.Players.Count; i++)
+            foreach (Player player in _dealer.Players)
             {
-                Player player = _dealer.Players[i];
                 if (player.MatchingPair && (int)player.BloodCard.Number != bestPairValue)
-                    result.Losers.Add(i);
+                    result.Losers.Add(player.Id);
             }
         }
 
@@ -194,22 +189,21 @@ public class Game
     private RoundResult ResolveNonMatchingPairWinner()
     {
         RoundResult result = new();
-        int playerCount = _dealer.Players.Count;
-        int[] differences = new int[playerCount];
+        Dictionary<int, int> differences = [];
         int lowestDifference = int.MaxValue;
-        for (int i = 0; i < playerCount; i++)
+        foreach (Player player in _dealer.Players)
         {
-            Player player = _dealer.Players[i];
-            differences[i] = Math.Abs((int)player.BloodCard.Number - (int)player.SandCard.Number);
-            lowestDifference = Math.Min(lowestDifference, differences[i]);
+            int difference = Math.Abs((int)player.BloodCard.Number - (int)player.SandCard.Number);
+            differences[player.Id] = difference;
+            lowestDifference = Math.Min(lowestDifference, difference);
         }
 
-        for (int i = 0; i < playerCount; i++)
+        foreach ((int playerId, int difference) in differences)
         {
-            if (differences[i] == lowestDifference)
-                result.Winners.Add(i);
+            if (difference == lowestDifference)
+                result.Winners.Add(playerId);
             else
-                result.Losers.Add(i);
+                result.Losers.Add(playerId);
         }
         return result;
     }
@@ -234,17 +228,16 @@ public class Game
         }
     }
 
-    private int ResolveSylopCards()
+    private Player? ResolveSylopCards()
     {
-        int pureSabaccWinner = -1;
-        for (int i = 0; i < _dealer.Players.Count; i++)
+        Player? pureSabaccWinner = null;
+        foreach (Player player in _dealer.Players)
         {
-            Player player = _dealer.Players[i];
             bool bloodSylop = player.BloodCard.Number == Number.Sylop;
             bool sandSylop = player.SandCard.Number == Number.Sylop;
             if (bloodSylop && sandSylop)
             {
-                pureSabaccWinner = i;
+                pureSabaccWinner = player;
                 continue;
             }
 

@@ -7,6 +7,6 @@ public record PlayerAction
     public ShiftToken Token;
     public int RoundNumber;
     public int TurnNumber;
-    public int TargetPlayerIndex = -1;
+    public int TargetPlayerId = Player.UnassignedId;
     public int SabaccNumber = 1;
 }

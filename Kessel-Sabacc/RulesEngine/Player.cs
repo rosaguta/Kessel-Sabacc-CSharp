@@ -2,6 +2,13 @@ namespace RulesEngine;
 
 public class Player
 {
+    public const int UnassignedId = -1;
+
+    /// <summary>
+    /// Stable identifier assigned by the <see cref="Dealer"/> when the player joins.
+    /// Unlike a position in <see cref="Dealer.Players"/>, it never changes when other players are removed.
+    /// </summary>
+    public int Id { get; internal set; } = UnassignedId;
     public NumberCard BloodCard { get; internal set; } = new() { Family = Family.Blood };
     public NumberCard SandCard { get; internal set; } = new() { Family = Family.Sand };
     public NumberCard? DrawnCard { get; internal set; }

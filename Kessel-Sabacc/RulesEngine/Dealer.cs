@@ -16,6 +16,8 @@ public class Dealer
     public bool MajorFraudActive { get; private set; }
     public bool CookTheBooksActive { get; private set; }
 
+    private int _nextPlayerId;
+
     public Dealer()
     {
         BuildDecks();
@@ -23,12 +25,19 @@ public class Dealer
 
     public bool AddParticipant(Player player)
     {
-        if (Players.Count >= MaxPlayerCount)
+        if (Players.Count >= MaxPlayerCount || player.Id != Player.UnassignedId)
         {
             return false;
         }
+        player.Id = _nextPlayerId++;
         Players.Add(player);
         return true;
+    }
+
+    /// <summary>Finds an active (not defeated) player by their stable id.</summary>
+    public Player? FindPlayer(int playerId)
+    {
+        return Players.Find(p => p.Id == playerId);
     }
 
     public void Reset()
@@ -92,18 +101,20 @@ public class Dealer
         return true;
     }
 
-    public bool RemovePlayer(int playerIndex)
+    public bool RemovePlayer(int playerId)
     {
-        if (playerIndex < 0 || playerIndex >= Players.Count)
+        Player? player = FindPlayer(playerId);
+        if (player == null)
             return false;
-        DefeatedPlayers.Add(Players[playerIndex]);
-        Players.RemoveAt(playerIndex);
+        DefeatedPlayers.Add(player);
+        Players.Remove(player);
         return true;
     }
 
-    public bool HandleShiftToken(int playerIndex, ShiftToken shiftToken, int targetPlayerIndex, int newSabaccNumber = 1)
+    public bool HandleShiftToken(int playerId, ShiftToken shiftToken, int targetPlayerId, int newSabaccNumber = 1)
     {
-        if (playerIndex < 0 || playerIndex >= Players.Count)
+        Player? player = FindPlayer(playerId);
+        if (player == null)
             return false;
 
         bool needsTarget = shiftToken == ShiftToken.TargetTariff
@@ -111,14 +122,12 @@ public class Dealer
                            || shiftToken == ShiftToken.TargetAudit
                            || shiftToken == ShiftToken.Exhaustion
                            || shiftToken == ShiftToken.DirectTransaction;
-        if (needsTarget && (targetPlayerIndex < 0
-                            || targetPlayerIndex >= Players.Count
-                            || targetPlayerIndex == playerIndex))
+        Player? target = needsTarget ? FindPlayer(targetPlayerId) : null;
+        if (needsTarget && (target == null || target == player))
         {
             return false;
         }
 
-        Player player = Players[playerIndex];
         switch (shiftToken)
         {
             case ShiftToken.FreeDraw:
@@ -129,13 +138,13 @@ public class Dealer
             case ShiftToken.ExtraRefund:
                 return HandleShiftExtraRefundToken(player);
             case ShiftToken.GeneralTariff:
-                HandleShiftGeneralTariffToken(playerIndex);
+                HandleShiftGeneralTariffToken(player);
                 return true;
             case ShiftToken.TargetTariff:
-                HandleShiftTargetTariffToken(targetPlayerIndex);
+                HandleShiftTargetTariffToken(target!);
                 return true;
             case ShiftToken.Embargo:
-                HandleShiftEmbargoToken(targetPlayerIndex);
+                HandleShiftEmbargoToken(target!);
                 return true;
             case ShiftToken.Markdown:
                 MarkdownActive = true;
@@ -144,24 +153,24 @@ public class Dealer
                 player.Immune = true;
                 return true;
             case ShiftToken.GeneralAudit:
-                HandleShiftGeneralAuditToken(playerIndex);
+                HandleShiftGeneralAuditToken(player);
                 return true;
             case ShiftToken.TargetAudit:
-                return HandleShiftTargetAuditToken(targetPlayerIndex);
+                return HandleShiftTargetAuditToken(target!);
             case ShiftToken.MajorFraud:
                 MajorFraudActive = true;
                 return true;
             case ShiftToken.Embezzlement:
-                HandleShiftEmbezzlementToken(playerIndex);
+                HandleShiftEmbezzlementToken(player);
                 return true;
             case ShiftToken.CookTheBooks:
                 CookTheBooksActive = true;
                 Sabacc = 6;
                 return true;
             case ShiftToken.Exhaustion:
-                return HandleShiftExhaustionToken(targetPlayerIndex);
+                return HandleShiftExhaustionToken(target!);
             case ShiftToken.DirectTransaction:
-                HandleShiftDirectTransactionToken(player, targetPlayerIndex);
+                HandleShiftDirectTransactionToken(player, target!);
                 return true;
             case ShiftToken.PrimeSabacc:
                 return HandleShiftPrimeSabaccToken(newSabaccNumber);
@@ -170,12 +179,10 @@ public class Dealer
         }
     }
 
-    public void HandlePlayerInHandCardToMainHand(int playerIndex, bool wantToSwap)
+    public void HandlePlayerInHandCardToMainHand(int playerId, bool wantToSwap)
     {
-        if (playerIndex < 0 || playerIndex >= Players.Count)
-            return;
-        Player player = Players[playerIndex];
-        if (player.DrawnCard == null)
+        Player? player = FindPlayer(playerId);
+        if (player?.DrawnCard == null)
             return;
 
         if (wantToSwap)
@@ -276,48 +283,45 @@ public class Dealer
     }
 
     // Other players are taxed one chip
-    private void HandleShiftGeneralTariffToken(int playerIndex)
+    private void HandleShiftGeneralTariffToken(Player player)
     {
-        for (int i = 0; i < Players.Count; i++)
+        foreach (Player other in Players)
         {
-            if (i != playerIndex && !Players[i].Immune)
-                Players[i].SpendChips();
+            if (other != player && !other.Immune)
+                other.SpendChips();
         }
     }
 
     // Target player is taxed 2 chips
-    private void HandleShiftTargetTariffToken(int targetPlayerIndex)
+    private static void HandleShiftTargetTariffToken(Player target)
     {
-        Player target = Players[targetPlayerIndex];
         if (!target.Immune)
             target.Chips = Math.Max(0, target.Chips - 2);
     }
 
     // Next player must stand
-    private void HandleShiftEmbargoToken(int targetPlayerIndex)
+    private static void HandleShiftEmbargoToken(Player target)
     {
-        Player target = Players[targetPlayerIndex];
         if (!target.Immune)
             target.MustStand = true;
     }
 
     // Other players in stand are taxed 2 chips
-    private void HandleShiftGeneralAuditToken(int playerIndex)
+    private void HandleShiftGeneralAuditToken(Player player)
     {
-        for (int i = 0; i < Players.Count; i++)
+        foreach (Player other in Players)
         {
-            if (i != playerIndex && Players[i].StoodThisTurn && !Players[i].Immune)
+            if (other != player && other.StoodThisTurn && !other.Immune)
             {
-                Players[i].SpendChips();
-                Players[i].SpendChips();
+                other.SpendChips();
+                other.SpendChips();
             }
         }
     }
 
     // Choose a player in Stand. They are taxed three chips.
-    private bool HandleShiftTargetAuditToken(int targetPlayerIndex)
+    private static bool HandleShiftTargetAuditToken(Player target)
     {
-        Player target = Players[targetPlayerIndex];
         if (!target.StoodThisTurn)
             return false;
         if (!target.Immune)
@@ -330,22 +334,21 @@ public class Dealer
     }
 
     // Take one chip from each player's pot to your pot
-    private void HandleShiftEmbezzlementToken(int playerIndex)
+    private void HandleShiftEmbezzlementToken(Player player)
     {
-        for (int i = 0; i < Players.Count; i++)
+        foreach (Player other in Players)
         {
-            if (i != playerIndex && !Players[i].Immune && Players[i].UsedChips > 0)
+            if (other != player && !other.Immune && other.UsedChips > 0)
             {
-                Players[i].UsedChips--;
-                Players[playerIndex].UsedChips++;
+                other.UsedChips--;
+                player.UsedChips++;
             }
         }
     }
 
     // Choose a player. They must discard and draw a new hand
-    private bool HandleShiftExhaustionToken(int targetPlayerIndex)
+    private bool HandleShiftExhaustionToken(Player target)
     {
-        Player target = Players[targetPlayerIndex];
         if (target.Immune)
             return true;
         if (BloodCards.Count == 0 || SandCards.Count == 0)
@@ -360,9 +363,8 @@ public class Dealer
     }
 
     // Choose a player. Trade hands with them.
-    private void HandleShiftDirectTransactionToken(Player player, int targetPlayerIndex)
+    private static void HandleShiftDirectTransactionToken(Player player, Player target)
     {
-        Player target = Players[targetPlayerIndex];
         if (target.Immune)
             return;
         (player.BloodCard, target.BloodCard) = (target.BloodCard, player.BloodCard);
