@@ -2,12 +2,17 @@ namespace RulesEngine;
 
 public class Game
 {
+    public const int TurnsPerRound = 3;
+
     private readonly Dealer _dealer;
     public bool GameFinished { get; internal set; }
     public GamePhase CurrentPhase { get; internal set; }
     public int CurrentRound { get; internal set; }
     public int CurrentTurn { get; internal set; }
     public int ActivePlayerIndex { get; internal set; }
+
+    /// <summary>The player whose turn it is.</summary>
+    public Player ActivePlayer => _dealer.Players[ActivePlayerIndex];
 
     public Game(Dealer dealer)
     {
@@ -19,11 +24,86 @@ public class Game
         ActivePlayerIndex = 0;
     }
 
+    /// <summary>
+    /// Validates and applies an action from the active player, then moves the game on:
+    /// <list type="bullet">
+    /// <item>Stand ends the player's turn.</item>
+    /// <item>A draw moves to <see cref="GamePhase.AwaitingCardDecision"/>; call <see cref="ResolveCardDecision"/> next.</item>
+    /// <item>A token does not end the turn: the same player still stands or draws (as in Star Wars Outlaws).</item>
+    /// </list>
+    /// Returns false, changing nothing, if the action is not allowed right now.
+    /// </summary>
     public bool ApplyAction(PlayerAction action)
     {
-        Player? player = _dealer.FindPlayer(action.PlayerId);
-        if (player == null)
+        if (CurrentPhase != GamePhase.AwaitingPlayerAction)
             return false;
+        Player? player = _dealer.FindPlayer(action.PlayerId);
+        if (player == null || player != ActivePlayer)
+            return false;
+        // Rejects stale actions, e.g. a client acting on an old state.
+        if (action.RoundNumber != CurrentRound || action.TurnNumber != CurrentTurn)
+            return false;
+        if (!ApplyActionEffect(player, action))
+            return false;
+
+        switch (action.Type)
+        {
+            case ActionType.UseToken:
+                break;
+            case ActionType.Stand:
+                EndPlayerTurn(player);
+                break;
+            default:
+                CurrentPhase = GamePhase.AwaitingCardDecision;
+                break;
+        }
+        return true;
+    }
+
+    /// <summary>
+    /// The active player keeps the drawn card (swapping it into their hand) or discards it.
+    /// Ends their turn.
+    /// </summary>
+    public bool ResolveCardDecision(int playerId, bool keepDrawnCard)
+    {
+        if (CurrentPhase != GamePhase.AwaitingCardDecision)
+            return false;
+        Player player = ActivePlayer;
+        if (player.Id != playerId || player.DrawnCard == null)
+            return false;
+
+        _dealer.HandlePlayerInHandCardToMainHand(playerId, keepDrawnCard);
+        CurrentPhase = GamePhase.AwaitingPlayerAction;
+        EndPlayerTurn(player);
+        return true;
+    }
+
+    private void EndPlayerTurn(Player player)
+    {
+        player.CanDrawForFree = false;
+        player.CanUseToken = true;
+
+        ActivePlayerIndex++;
+        if (ActivePlayerIndex < _dealer.Players.Count)
+            return;
+
+        ActivePlayerIndex = 0;
+        if (CurrentTurn >= TurnsPerRound)
+        {
+            CurrentPhase = GamePhase.RoundEnd;
+            return;
+        }
+
+        CurrentTurn++;
+        foreach (Player p in _dealer.Players)
+        {
+            p.StoodThisTurn = false;
+            p.MustStand = false;
+        }
+    }
+
+    private bool ApplyActionEffect(Player player, PlayerAction action)
+    {
         switch (action.Type)
         {
             case ActionType.DrawBloodDeck:
@@ -66,11 +146,13 @@ public class Game
         if (_dealer.Players.Count <= 1)
         {
             GameFinished = true;
+            CurrentPhase = GamePhase.GameOver;
             return result;
         }
         CurrentRound++;
         CurrentTurn = 1;
         ActivePlayerIndex = 0;
+        CurrentPhase = GamePhase.AwaitingPlayerAction;
         _dealer.Reset();
         return result;
     }
@@ -85,6 +167,7 @@ public class Game
         if (_dealer.Players.Count <= 1)
             return false;
         _dealer.DealCards();
+        CurrentPhase = GamePhase.AwaitingPlayerAction;
         return true;
     }
 
