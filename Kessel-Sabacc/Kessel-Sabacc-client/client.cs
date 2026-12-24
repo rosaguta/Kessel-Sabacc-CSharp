@@ -1,38 +1,63 @@
-﻿using System.Net;
-using System.Net.Sockets;
-using System.Text;
-var hostName = Dns.GetHostName();
-IPHostEntry localhost = await Dns.GetHostEntryAsync(hostName);
-// This is the IP address of the local machine
-IPAddress localIpAddress = localhost.AddressList[0];
-IPEndPoint ipEndPoint = new(localIpAddress, 11_000);
-using Socket client = new(
-    ipEndPoint.AddressFamily, 
-    SocketType.Stream, 
-    ProtocolType.Tcp);
+﻿using System.Net.Sockets;
+using KesselSabacc.Client;
+using KesselSabacc.Protocol;
+// TODO: need to change where ip and port are provided when the client is running
+// Usage: Kessel-Sabacc-client [host=localhost] [port=11000]
+string host = args.Length > 0 ? args[0] : "localhost";
+int port = args.Length > 1 && int.TryParse(args[1], out int p) ? p : ProtocolDefaults.Port;
 
-await client.ConnectAsync(ipEndPoint);
+TcpClient tcp = new();
+await tcp.ConnectAsync(host, port);
+await using JsonLineConnection<ClientMessage, ServerMessage> server = new(tcp);
+Console.WriteLine($"Connected to {host}:{port}. Waiting for the other players...");
+
+int myId = -1;
+GameStateView? state = null;
+
 while (true)
 {
-    // Send message.
-    var message = "Hi friends 👋!<|EOM|>";
-    var messageBytes = Encoding.UTF8.GetBytes(message);
-    _ = await client.SendAsync(messageBytes, SocketFlags.None);
-    Console.WriteLine($"Socket client sent message: \"{message}\"");
-
-    // Receive ack.
-    var buffer = new byte[1_024];
-    var received = await client.ReceiveAsync(buffer, SocketFlags.None);
-    var response = Encoding.UTF8.GetString(buffer, 0, received);
-    if (response == "<|ACK|>")
+    ServerMessage? message = await server.ReceiveAsync();
+    switch (message)
     {
-        Console.WriteLine(
-            $"Socket client received acknowledgment: \"{response}\"");
-        break;
-    }
-    // Sample output:
-    //     Socket client sent message: "Hi friends 👋!<|EOM|>"
-    //     Socket client received acknowledgment: "<|ACK|>"
-}
+        case null:
+            Console.WriteLine("The server closed the connection.");
+            return;
 
-client.Shutdown(SocketShutdown.Both);
+        case WelcomeMessage welcome:
+            myId = welcome.PlayerId;
+            Console.WriteLine($"You are Player {myId} of {welcome.PlayerCount}.");
+            break;
+
+        case StateMessage stateMessage:
+            state = stateMessage.State;
+            Terminal.RenderTerminal(state);
+            break;
+
+        case YourTurnMessage when state != null:
+            await server.SendAsync(new ActionMessage(Terminal.GetTerminalInput(state)));
+            break;
+
+        case KeepCardPromptMessage prompt:
+            await server.SendAsync(new KeepCardAnswerMessage(Terminal.GetPlayerCardDecision(prompt.DrawnCard)));
+            break;
+
+        case ActionRejectedMessage rejected:
+            Console.WriteLine($"Action failed: {rejected.Reason}");
+            break;
+
+        case RoundResultMessage roundResult:
+            Terminal.PrintRoundResult(roundResult.Result, myId);
+            break;
+
+        case GameOverMessage gameOver:
+            Console.WriteLine($"\nGAME OVER: {gameOver.Reason}");
+            Console.WriteLine(gameOver.WinnerIds.Contains(myId)
+                ? "You win!"
+                : $"Winners: {(gameOver.WinnerIds.Count == 0 ? "none" : string.Join(", ", gameOver.WinnerIds.Select(id => $"Player {id}")))}");
+            return;
+
+        default:
+            Console.WriteLine($"Unexpected message: {message.GetType().Name}");
+            break;
+    }
+}
