@@ -34,7 +34,6 @@ public class Dealer
         return true;
     }
 
-    /// <summary>Finds an active (not defeated) player by their stable id.</summary>
     public Player? FindPlayer(int playerId)
     {
         return Players.Find(p => p.Id == playerId);
@@ -187,7 +186,6 @@ public class Dealer
 
         if (wantToSwap)
         {
-            // The replaced main-hand card goes onto the matching discard pile.
             NumberCard? replaced = player.SwapInHandCardToMainHand();
             if (replaced != null)
                 PushFaceUp(replaced);
@@ -220,7 +218,7 @@ public class Dealer
         SandCards = new Stack<NumberCard>(GenerateCards(Family.Sand));
     }
 
-    // Returns a shuffled list: 3 x (1-6 + Imposter) plus one Sylop.
+    // Returns a shuffled list: 3 x (1-6 + Imposter) plus one Sylop per family.
     private static List<NumberCard> GenerateCards(Family family)
     {
         List<NumberCard> cards = [];
