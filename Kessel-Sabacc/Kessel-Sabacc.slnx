@@ -6,4 +6,5 @@
     <Project Path="Kessel-Sabacc-server/Kessel-Sabacc-server.csproj" />
     <Project Path="RulesEngine/RulesEngine.csproj" />
   </Folder>
+  <Project Path="Kessel-Sabacc-protocol/Kessel-Sabacc-protocol.csproj" />
 </Solution>

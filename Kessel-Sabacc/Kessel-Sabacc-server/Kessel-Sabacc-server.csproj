@@ -10,6 +10,7 @@
 
     <ItemGroup>
       <ProjectReference Include="..\RulesEngine\RulesEngine.csproj" />
+      <ProjectReference Include="..\Kessel-Sabacc-protocol\Kessel-Sabacc-protocol.csproj" />
     </ItemGroup>
 
 </Project>

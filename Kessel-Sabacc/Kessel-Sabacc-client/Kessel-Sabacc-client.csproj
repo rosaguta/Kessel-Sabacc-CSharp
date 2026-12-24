@@ -7,4 +7,8 @@
         <Nullable>enable</Nullable>
     </PropertyGroup>
 
+    <ItemGroup>
+      <ProjectReference Include="..\Kessel-Sabacc-protocol\Kessel-Sabacc-protocol.csproj" />
+    </ItemGroup>
+
 </Project>
