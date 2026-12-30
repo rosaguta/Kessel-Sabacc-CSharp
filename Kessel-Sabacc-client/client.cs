@@ -1,6 +1,38 @@
 ﻿using System.Net.Sockets;
 using KesselSabacc.Client;
+using KesselSabacc.Client.Rendering;
 using KesselSabacc.Protocol;
+using RulesEngine;
+
+
+Console.OutputEncoding = System.Text.Encoding.UTF8;
+Console.Clear();
+
+ScreenBuffer buffer = new(Console.WindowWidth, Console.WindowHeight);
+
+GameStateView testState = new()
+{
+    Round = 1,
+    Turn = 1,
+    TurnsPerRound = 3,
+    Sabacc = 1,
+    You = new PlayerView
+    {
+        Id = 0,
+        BloodCard = new NumberCard { Family = Family.Blood, Number = Number.One },
+        SandCard = new NumberCard { Family = Family.Sand, Number = Number.Five },
+        Chips = 6,
+        ShiftTokens = [ShiftToken.FreeDraw, ShiftToken.Refund, ShiftToken.GeneralTariff],
+    },
+};
+
+TableView table = new();
+table.Draw(buffer, testState);
+buffer.Flush();
+
+Console.ReadKey(true);
+Console.CursorVisible = true;
+return;
 // TODO: need to change where ip and port are provided when the client is running
 // Usage: Kessel-Sabacc-client [host=localhost] [port=11000]
 string host = args.Length > 0 ? args[0] : "localhost";
