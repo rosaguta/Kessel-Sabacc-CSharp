@@ -27,6 +27,7 @@ public class TableView
 
         DrawHand(buffer, state.You);
         DrawTokens(buffer, state.You);
+        DrawPlayerStats(buffer, state.You);
     }
 
     // two cards, in the middle at the bottom.
@@ -50,5 +51,12 @@ public class TableView
             int x = Margin + i * (TokenDisplay.TokenWidth + TokenGap);
             TokenDisplay.DrawToken(buffer, x, y, you.ShiftTokens[i], TokenMenuStart + i);
         }
+    }
+
+    private static void DrawPlayerStats(ScreenBuffer buffer, PlayerView you)
+    {
+        int y = buffer.Height - InputRows - PlayerStats.StatHeight;
+        int x = buffer.Width - PlayerStats.StatWidth - 1;
+        PlayerStats.DrawPlayerStats(buffer, x, y, you);
     }
 }
